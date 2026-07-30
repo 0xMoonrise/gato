@@ -93,6 +93,20 @@ timeout = 30
 port_start = 0
 ```
 
+## Interactive Commands
+
+During an active session, press Ctrl+Space to enter command mode.
+
+```
+>>> get <remote_file>    Download a file from the remote host
+>>> put <local_file>     Upload a file to the remote host
+>>> help                 Show available commands
+>>> exit                 Close the connection
+```
+
+Press Ctrl+] to force quit the session at any time.
+Press ESC to cancel command input.
+
 ## How It Works
 
 1. Gato starts a TCP listener on the configured host and port.
