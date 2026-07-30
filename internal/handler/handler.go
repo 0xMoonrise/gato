@@ -1,23 +1,19 @@
-package main
+package handler
 
 import (
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"os"
 	"time"
 
+	"github.com/0xMoonrise/gato/internal/pipe"
 	"golang.org/x/term"
 )
 
-const (
-	LHOST = "0.0.0.0"
-	LPORT = "4242"
-)
-
-func handleConnection(conn net.Conn) {
+func Handle(conn net.Conn) {
 	defer conn.Close()
+	defer os.Exit(0)
 
 	cols, rows, err := term.GetSize(int(os.Stdin.Fd()))
 	if err != nil {
@@ -44,36 +40,6 @@ func handleConnection(conn net.Conn) {
 	}
 	defer term.Restore(int(os.Stdin.Fd()), oldState)
 
-	go func() {
-		io.Copy(conn, os.Stdin)
-		conn.Close()
-	}()
-
-	io.Copy(os.Stdout, conn)
-}
-
-func main() {
-	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		log.Fatal("stdin is not a terminal")
-	}
-
-	addr := net.JoinHostPort(LHOST, LPORT)
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer ln.Close()
-
-	log.Println("Listening on " + addr)
-	log.Printf("Connect with: nc 127.0.0.1 4242")
-
-	for {
-		conn, err := ln.Accept()
-		if err != nil {
-			log.Printf("Accept error: %v", err)
-			continue
-		}
-		log.Printf("New connection from %s", conn.RemoteAddr())
-		go handleConnection(conn)
-	}
+	pipe.Start(conn)
+	log.Println("Connection terminated, exiting...")
 }
