@@ -8,6 +8,8 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
+const ConfigFilename = `config.toml`
+
 type Config struct {
 	Listener  ListenerConfig  `toml:"listener"`
 	Interface InterfaceConfig `toml:"interface"`
@@ -71,9 +73,9 @@ func Load(path string) (*Config, error) {
 
 	if path == "" {
 		locations := []string{
-			"config.toml",
-			filepath.Join(os.Getenv("HOME"), ".config", "gato", "config.toml"),
-			"/etc/gato/config.toml",
+			ConfigFilename,
+			filepath.Join(os.Getenv("HOME"), ".config", "gato", ConfigFilename),
+			filepath.Join("etc", "gato", ConfigFilename),
 		}
 
 		for _, loc := range locations {

@@ -18,14 +18,14 @@ func Handle(cmd string, conn net.Conn) {
 	switch parts[0] {
 	case "get":
 		if len(parts) != 2 {
-			fmt.Fprintf(os.Stderr, "\r\n[!] Usage: get <remote_file>\r\n")
+			fmt.Fprintf(os.Stderr, "\r\n[WARNING] Usage: get <remote_file>\r\n")
 			return
 		}
 		transfer.GetFile(parts[1], conn)
 
 	case "put":
 		if len(parts) != 2 {
-			fmt.Fprintf(os.Stderr, "\r\n[!] Usage: put <local_file>\r\n")
+			fmt.Fprintf(os.Stderr, "\r\n[WARNING] Usage: put <local_file>\r\n")
 			return
 		}
 		transfer.PutFile(parts[1], conn)
@@ -34,12 +34,12 @@ func Handle(cmd string, conn net.Conn) {
 		showHelp()
 
 	case "exit", "quit":
-		fmt.Fprintf(os.Stderr, "\r\n[*] Closing connection...\r\n")
+		fmt.Fprintf(os.Stderr, "\r\n[INFO] Closing connection...\r\n")
 		conn.Close()
 		os.Exit(0)
 
 	default:
-		fmt.Fprintf(os.Stderr, "\r\n[!] Unknown command: %s\r\n", parts[0])
+		fmt.Fprintf(os.Stderr, "\r\n[WARNING] Unknown command: %s\r\n", parts[0])
 	}
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"strings"
 
@@ -86,15 +87,8 @@ var reversCmd = &cobra.Command{
 	},
 }
 
-func execute() {
-	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-}
-
 func init() {
-	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", "config.toml", "Path to config file")
+	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", config.ConfigFilename, "Path to config file")
 	rootCmd.PersistentFlags().StringVarP(&host, "host", "H", "", "Host to listen on")
 	rootCmd.PersistentFlags().StringVarP(&port, "port", "p", "", "Port to listen on")
 	rootCmd.PersistentFlags().StringVarP(&iface, "iface", "i", "", "Interface for file transfers")
@@ -135,14 +129,14 @@ func showReverseHelper(ip string) {
 }
 
 func listReverseShells() {
-	if len(cfg.Rever.Revers) == 0 {
+	countRevers := len(cfg.Rever.Revers)
+	if countRevers == 0 {
 		fmt.Println("No reverse shells configured.")
 		return
 	}
 
-	fmt.Println("\nAvailable reverse shells:")
-	fmt.Println(strings.Repeat("─", 70))
-
+	fmt.Println("\nAvailable reverse shells from: " + config.ConfigFilename)
+	digits := math.Floor(math.Log10(math.Abs(float64(countRevers)))) + 1
 	for i, rever := range cfg.Rever.Revers {
 		marker := " "
 		if i == cfg.Rever.Selected {
@@ -159,10 +153,9 @@ func listReverseShells() {
 			display = "(empty)"
 		}
 
-		fmt.Printf(" [%s] %d: %s\n", marker, i, display)
+		fmt.Printf("[%s] %*d: %s\n", marker, int(digits), i, display)
 	}
 
-	fmt.Println(strings.Repeat("─", 70))
-	fmt.Println(" * = currently selected")
-	fmt.Printf("\nUsage: gato --select <n>\n\n")
+	fmt.Println("* = currently selected")
+	fmt.Printf("\nUsage: gato -s, --select int\n\n")
 }
