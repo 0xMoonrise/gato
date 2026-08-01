@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/0xMoonrise/gato/internal/log"
 	"github.com/BurntSushi/toml"
 )
 
@@ -16,6 +17,7 @@ type Config struct {
 	Shell     ShellConfig     `toml:"shell"`
 	Transfer  TransferConfig  `toml:"transfer"`
 	Rever     ReverConfig     `toml:"revers"`
+	Log       *log.Logger
 }
 
 type ListenerConfig struct {
@@ -91,6 +93,8 @@ func Load(path string) (*Config, error) {
 			return cfg, fmt.Errorf("error loading config: %w", err)
 		}
 	}
+
+	cfg.Log = log.NewLogger(log.INFO)
 
 	return cfg, nil
 }

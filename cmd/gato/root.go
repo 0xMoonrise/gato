@@ -30,13 +30,12 @@ var rootCmd = &cobra.Command{
   - File upload/download (get/put)
   - Multiple reverse shell helpers
   - Configurable via TOML`,
-	Run: func(cmd *cobra.Command, args []string) {
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		var err error
 		cfg, err = config.Load(configPath)
-		if err != nil {
-			log.Fatal(err)
-		}
-
+		return err
+	},
+	Run: func(cmd *cobra.Command, args []string) {
 		if len(args) >= 2 {
 			cfg.Listener.Host = args[0]
 			cfg.Listener.Port = args[1]
@@ -62,12 +61,12 @@ var rootCmd = &cobra.Command{
 		}
 
 		ip := transfer.IP()
-		log.Printf("Interface: %s (%s)", cfg.Interface.Name, ip)
+		cfg.Log.Infof("Interface: %s (%s)", cfg.Interface.Name, ip)
+		showReverseHelper(ip, cmd.Name())
 
-		showReverseHelper(ip)
-
-		if err := listener.Listen(cfg.Listener.Host, cfg.Listener.Port); err != nil {
-			log.Fatal(err)
+		if err := listener.Listen(cfg); err != nil {
+			cfg.Log.Error(err.Error())
+			return
 		}
 	},
 }
@@ -76,13 +75,7 @@ var reversCmd = &cobra.Command{
 	Use:   "revers",
 	Short: "List available reverse shell commands",
 	Run: func(cmd *cobra.Command, args []string) {
-		var err error
-		cfg, err = config.Load(configPath)
-		if err != nil {
-			log.Fatal(err)
-		}
-
-		listReverseShells()
+		listReverseShells(cmd.CommandPath())
 		os.Exit(0)
 	},
 }
@@ -97,9 +90,9 @@ func init() {
 	rootCmd.AddCommand(reversCmd)
 }
 
-func showReverseHelper(ip string) {
+func showReverseHelper(ip string, nameCmd string) {
 	if len(cfg.Rever.Revers) == 0 {
-		log.Println("[WARNING] No reverse shells configured in config.toml")
+		cfg.Log.Warningf("No reverse shells configured in %s", config.ConfigFilename)
 		return
 	}
 
@@ -108,30 +101,29 @@ func showReverseHelper(ip string) {
 	}
 
 	if cfg.Rever.Selected < 0 || cfg.Rever.Selected >= len(cfg.Rever.Revers) {
-		log.Printf("[WARNING] Invalid reverse shell index: %d (valid: 0-%d)",
+		cfg.Log.Warningf("Invalid reverse shell index: %d (valid: 0-%d)",
 			cfg.Rever.Selected, len(cfg.Rever.Revers)-1)
-		log.Println("[INFO] Use 'gato revers' to see available shells")
-		log.Println("[INFO] Use '--select <n>' to choose one")
+		cfg.Log.Infof("Use '%s revers' to see available shells", nameCmd)
 		return
 	}
 
 	shell := cfg.Rever.Revers[cfg.Rever.Selected]
 	if shell == "" {
-		log.Printf("[WARNING] Reverse shell [%d] is empty", cfg.Rever.Selected)
+		cfg.Log.Warningf("Reverse shell [%d] is empty", cfg.Rever.Selected)
 		return
 	}
 
 	if strings.Contains(shell, "%s") {
 		fmt.Printf("%s\n", fmt.Sprintf(shell, ip, cfg.Listener.Port))
 	} else {
-		log.Println("[WARNING] Cannot show the reverse shell check the config.toml")
+		cfg.Log.Warningf("Cannot show the reverse shell check the %s", config.ConfigFilename)
 	}
 }
 
-func listReverseShells() {
+func listReverseShells(nameCmd string) {
 	countRevers := len(cfg.Rever.Revers)
 	if countRevers == 0 {
-		fmt.Println("No reverse shells configured.")
+		cfg.Log.Warning("No reverse shells configured.")
 		return
 	}
 
@@ -157,5 +149,5 @@ func listReverseShells() {
 	}
 
 	fmt.Println("* = currently selected")
-	fmt.Printf("\nUsage: gato -s, --select int\n\n")
+	fmt.Printf("\nUsage: %s -s, --select int\n\n", nameCmd)
 }

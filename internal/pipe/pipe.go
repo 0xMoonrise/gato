@@ -1,18 +1,19 @@
 package pipe
 
 import (
-	"fmt"
 	"io"
-	"log"
 	"net"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/0xMoonrise/gato/internal/commands"
+	"github.com/0xMoonrise/gato/internal/config"
 )
 
 const (
 	keyCtrlSpace  = 0
+	keyCtrlC      = 3
 	keyCtrlRBrack = 29
 	keyEnter      = 13
 	keyESC        = 27
@@ -23,27 +24,44 @@ const (
 type inputState struct {
 	commandMode bool
 	buffer      []byte
+	r           *commands.Repl
 }
 
-func Start(conn net.Conn) {
-	done := make(chan struct{})
+type Pipe struct {
+	c     *config.Config
+	state *inputState
+}
+
+func NewPipe(c *config.Config) *Pipe {
+
 	state := &inputState{}
+	state.r = commands.NewRepl(c)
+
+	return &Pipe{
+		c:     c,
+		state: state,
+	}
+}
+
+func (p *Pipe) Start(conn net.Conn) {
+	var wg sync.WaitGroup
+	wg.Add(2)
 
 	go func() {
-		defer close(done)
-		readInput(conn, state)
+		defer wg.Done()
+		p.readInput(conn)
 	}()
 
 	go func() {
-		defer close(done)
+		defer wg.Done()
 		io.Copy(os.Stdout, conn)
 	}()
 
-	<-done
+	wg.Wait()
 	conn.Close()
 }
 
-func readInput(conn net.Conn, state *inputState) {
+func (p *Pipe) readInput(conn net.Conn) {
 	buf := make([]byte, 1)
 
 	for {
@@ -54,14 +72,16 @@ func readInput(conn net.Conn, state *inputState) {
 
 		switch {
 		case buf[0] == keyCtrlSpace:
-			toggleCommandMode(state)
+			p.toggleCommandMode()
 
-		case buf[0] == keyCtrlRBrack && !state.commandMode:
-			log.Println("Exit sequence detected")
-			return
+		case buf[0] == keyCtrlRBrack && !p.state.commandMode:
+			os.Stdout.WriteString("\n\r")
+			p.c.Log.Info("Exit sequence detected\r")
+			conn.Close()
+			os.Exit(0)
 
-		case state.commandMode:
-			processCommandKey(buf[0], conn, state)
+		case p.state.commandMode:
+			p.processCommandKey(buf[0], conn)
 
 		default:
 			conn.Write(buf)
@@ -69,61 +89,61 @@ func readInput(conn net.Conn, state *inputState) {
 	}
 }
 
-func toggleCommandMode(state *inputState) {
-	state.commandMode = !state.commandMode
-	state.buffer = nil
+func (p *Pipe) toggleCommandMode() {
+	p.state.commandMode = !p.state.commandMode
+	p.state.buffer = nil
 
-	if state.commandMode {
-		fmt.Fprintf(os.Stderr, "\r\n>>> ")
+	if p.state.commandMode {
+		os.Stdout.WriteString("\r\n>>> ")
 	} else {
-		fmt.Fprintf(os.Stderr, "\r\n")
+		os.Stdout.WriteString("\r\n")
 	}
 }
 
-func processCommandKey(key byte, conn net.Conn, state *inputState) {
+func (p *Pipe) processCommandKey(key byte, conn net.Conn) {
 	switch key {
 	case keyEnter:
-		executeCommand(conn, state)
+		p.executeCommand(conn)
 
 	case keyESC:
-		cancelCommand(state)
+		p.cancelCommand()
 
 	case keyBackspace:
-		deleteLastChar(state)
+		p.deleteLastChar()
 
 	default:
 		if key >= keySpace {
-			appendChar(key, state)
+			p.appendChar(key)
 		}
 	}
 }
 
-func executeCommand(conn net.Conn, state *inputState) {
-	cmd := strings.TrimSpace(string(state.buffer))
-	fmt.Fprintf(os.Stderr, "\r\n")
+func (p *Pipe) executeCommand(conn net.Conn) {
+	cmd := strings.TrimSpace(string(p.state.buffer))
+	os.Stdout.WriteString("\r\n")
 
 	if cmd != "" {
-		commands.Handle(cmd, conn)
+		p.state.r.Handle(cmd, conn)
 	}
 
-	state.commandMode = false
-	state.buffer = nil
+	p.state.commandMode = false
+	p.state.buffer = nil
 }
 
-func cancelCommand(state *inputState) {
-	state.commandMode = false
-	state.buffer = nil
-	fmt.Fprintf(os.Stderr, "\r\n")
+func (p *Pipe) cancelCommand() {
+	p.state.commandMode = false
+	p.state.buffer = nil
+	os.Stdout.WriteString("\r\n")
 }
 
-func deleteLastChar(state *inputState) {
-	if len(state.buffer) > 0 {
-		state.buffer = state.buffer[:len(state.buffer)-1]
-		fmt.Fprintf(os.Stderr, "\b \b")
+func (p *Pipe) deleteLastChar() {
+	if len(p.state.buffer) > 0 {
+		p.state.buffer = p.state.buffer[:len(p.state.buffer)-1]
+		os.Stdout.WriteString("\b \b")
 	}
 }
 
-func appendChar(char byte, state *inputState) {
-	state.buffer = append(state.buffer, char)
-	fmt.Fprintf(os.Stderr, "%c", char)
+func (p *Pipe) appendChar(char byte) {
+	p.state.buffer = append(p.state.buffer, char)
+	os.Stdout.WriteString(string(char))
 }
