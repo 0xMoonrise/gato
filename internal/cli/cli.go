@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"fmt"
@@ -150,4 +150,8 @@ func listReverseShells(nameCmd string) {
 
 	fmt.Println("* = currently selected")
 	fmt.Printf("\nUsage: %s -s, --select int\n\n", nameCmd)
+}
+
+func Execute() error {
+	return rootCmd.Execute()
 }

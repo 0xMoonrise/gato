@@ -7,8 +7,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/0xMoonrise/gato/internal/commands"
 	"github.com/0xMoonrise/gato/internal/config"
+	"github.com/0xMoonrise/gato/internal/repl"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 type inputState struct {
 	commandMode bool
 	buffer      []byte
-	r           *commands.Repl
+	r           *repl.Repl
 }
 
 type Pipe struct {
@@ -35,7 +35,7 @@ type Pipe struct {
 func NewPipe(c *config.Config) *Pipe {
 
 	state := &inputState{}
-	state.r = commands.NewRepl(c)
+	state.r = repl.NewRepl(c)
 
 	return &Pipe{
 		c:     c,
