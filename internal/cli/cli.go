@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"log"
 	"math"
 	"os"
 	"strings"
@@ -30,6 +29,7 @@ var rootCmd = &cobra.Command{
   - File upload/download (get/put)
   - Multiple reverse shell helpers
   - Configurable via TOML`,
+	Version: config.VERSION,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		var err error
 		cfg, err = config.Load(configPath)
@@ -57,7 +57,8 @@ var rootCmd = &cobra.Command{
 		}
 
 		if err := transfer.ConfigIP(cfg); err != nil {
-			log.Fatal(err)
+			cfg.Log.Error(err.Error())
+			return
 		}
 
 		ip := transfer.IP()
@@ -81,7 +82,7 @@ var reversCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", config.ConfigFilename, "Path to config file")
+	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", "", "Path to config file")
 	rootCmd.PersistentFlags().StringVarP(&host, "host", "H", "", "Host to listen on")
 	rootCmd.PersistentFlags().StringVarP(&port, "port", "p", "", "Port to listen on")
 	rootCmd.PersistentFlags().StringVarP(&iface, "iface", "i", "", "Interface for file transfers")

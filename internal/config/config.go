@@ -10,6 +10,7 @@ import (
 )
 
 const ConfigFilename = `config.toml`
+const VERSION = "0.0.2"
 
 type Config struct {
 	Listener  ListenerConfig  `toml:"listener"`
@@ -73,25 +74,21 @@ func DefaultConfig() *Config {
 func Load(path string) (*Config, error) {
 	cfg := DefaultConfig()
 
-	if path == "" {
-		locations := []string{
-			ConfigFilename,
-			filepath.Join(os.Getenv("HOME"), ".config", "gato", ConfigFilename),
-			filepath.Join("etc", "gato", ConfigFilename),
-		}
+	locations := []string{
+		ConfigFilename,
+		filepath.Join(os.Getenv("HOME"), ".config", "gato", ConfigFilename),
+		filepath.Join("etc", "gato", ConfigFilename),
+	}
 
-		for _, loc := range locations {
-			if _, err := os.Stat(loc); err == nil {
-				path = loc
-				break
-			}
+	for _, loc := range locations {
+		if _, err := os.Stat(loc); err == nil {
+			path = loc
+			break
 		}
 	}
 
-	if path != "" {
-		if _, err := toml.DecodeFile(path, cfg); err != nil {
-			return cfg, fmt.Errorf("error loading config: %w", err)
-		}
+	if _, err := toml.DecodeFile(path, cfg); err != nil {
+		return cfg, fmt.Errorf("error loading config: %w", err)
 	}
 
 	cfg.Log = log.NewLogger(log.INFO)
