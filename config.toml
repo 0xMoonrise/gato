@@ -3,12 +3,17 @@ host = "0.0.0.0"
 port = "4242"
 
 [interface]
-name = "enp0s13f0u1u1"
+name = "eth0"
 
 [shell]
-method = "auto"
-term = "xterm-256color"
-command = "/bin/bash"
+recipe = [
+    "export SHELL=/bin/bash",
+    "export TEST=foo",
+    "export TERM=xterm",
+    # "python -c 'import pty; pty.spawn(\"/bin/bash\")'"
+    "script -qc /bin/bash /dev/null"
+]
+
 
 # thanks to:
 # https://www.revshells.com/

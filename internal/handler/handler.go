@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/0xMoonrise/gato/internal/config"
@@ -22,15 +23,15 @@ func Handle(conn net.Conn, cfg *config.Config) {
 	}
 
 	cfg.Log.Infof("Configuring shell with size: %dx%d", cols, rows)
-	conn.Write([]byte("python3 -c \"import pty, os; os.environ['TERM']='xterm-256color'; pty.spawn('/bin/bash')\"\n"))
+	conn.Write(recipe(cfg))
 	time.Sleep(500 * time.Millisecond)
 
 	sttyCmd := fmt.Sprintf("stty rows %d columns %d\n", rows, cols)
 	conn.Write([]byte(sttyCmd))
 	time.Sleep(100 * time.Millisecond)
 
-	conn.Write([]byte("clear\n"))
-	time.Sleep(100 * time.Millisecond)
+	//conn.Write([]byte("clear\n"))
+	//time.Sleep(100 * time.Millisecond)
 
 	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
 	if err != nil {
@@ -44,4 +45,10 @@ func Handle(conn net.Conn, cfg *config.Config) {
 	pipe.Start(conn)
 
 	cfg.Log.Info("Connection terminated, exiting...")
+}
+
+func recipe(cfg *config.Config) []byte {
+	items := cfg.Shell.Recipe
+	cfg.Log.Debug(items)
+	return []byte(strings.Join(items, ";") + "\n\r")
 }

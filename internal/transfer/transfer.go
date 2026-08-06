@@ -27,11 +27,13 @@ func (t *Transfer) GetFile(remoteFile string, conn net.Conn) {
 		return
 	}
 
-	ln, err := net.Listen("tcp", fmt.Sprintf("%s:0", localIP))
+	addr := net.JoinHostPort(localIP, t.c.Transfer.PortStart)
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		t.c.Log.FError(os.Stderr, err.Error())
 		return
 	}
+
 	defer ln.Close()
 
 	port := ln.Addr().(*net.TCPAddr).Port
@@ -41,7 +43,7 @@ func (t *Transfer) GetFile(remoteFile string, conn net.Conn) {
 	conn.Write([]byte(cmd))
 
 	t.c.Log.FInfof(os.Stdout, "Downloading %s...\r", remoteFile)
-	ln.(*net.TCPListener).SetDeadline(time.Now().Add(30 * time.Second))
+	ln.(*net.TCPListener).SetDeadline(time.Now().Add(time.Duration(t.c.Transfer.Timeout) * time.Second))
 	tempConn, err := ln.Accept()
 	if err != nil {
 		t.c.Log.FWarning(os.Stderr, "Timeout")
