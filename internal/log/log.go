@@ -43,13 +43,12 @@ func (l *Logger) ChangeLevel(level Level) {
 
 func (l *Logger) format(w io.Writer, level Level, color, msg string) {
 	if level >= l.Level {
-		timestamp := time.Now().Format("2006/01/02 15:04:05")
-		fmt.Fprintf(w, "%s[%-*s]%s %s %s\n",
+		timestamp := time.Now().Format("15:04:05")
+		fmt.Fprintf(w, "[%s] [%s%s%s] %s\n",
+			timestamp,
 			color,
-			7,
 			level.String(),
 			colorReset,
-			timestamp,
 			msg,
 		)
 	}
