@@ -8,7 +8,6 @@ name = "eth0"
 [shell]
 recipe = [
     "export SHELL=/bin/bash",
-    "export TEST=foo",
     "export TERM=xterm",
     # "python -c 'import pty; pty.spawn(\"/bin/bash\")'"
     "script -qc /bin/bash /dev/null"
