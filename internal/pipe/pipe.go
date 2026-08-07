@@ -9,6 +9,7 @@ import (
 
 	"github.com/0xMoonrise/gato/internal/config"
 	"github.com/0xMoonrise/gato/internal/repl"
+	"golang.org/x/term"
 )
 
 const (
@@ -30,9 +31,10 @@ type inputState struct {
 type Pipe struct {
 	c     *config.Config
 	state *inputState
+	term  *term.State
 }
 
-func NewPipe(c *config.Config) *Pipe {
+func NewPipe(c *config.Config, term *term.State) *Pipe {
 
 	state := &inputState{}
 	state.r = repl.NewRepl(c)
@@ -40,6 +42,7 @@ func NewPipe(c *config.Config) *Pipe {
 	return &Pipe{
 		c:     c,
 		state: state,
+		term:  term,
 	}
 }
 
@@ -56,7 +59,6 @@ func (p *Pipe) Start(conn net.Conn) {
 		defer wg.Done()
 		io.Copy(os.Stdout, conn)
 	}()
-
 	wg.Wait()
 	conn.Close()
 }
@@ -67,6 +69,7 @@ func (p *Pipe) readInput(conn net.Conn) {
 	for {
 
 		if _, err := os.Stdin.Read(buf); err != nil {
+			p.c.Log.Errorf("stdin: %v", err)
 			return
 		}
 
@@ -78,8 +81,7 @@ func (p *Pipe) readInput(conn net.Conn) {
 			os.Stdout.WriteString("\n\r")
 			p.c.Log.Info("Exit sequence detected\r")
 			conn.Close()
-			os.Exit(0)
-
+			return
 		case p.state.commandMode:
 			p.processCommandKey(buf[0], conn)
 
