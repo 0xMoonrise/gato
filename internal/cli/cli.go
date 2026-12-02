@@ -2,157 +2,116 @@ package cli
 
 import (
 	"fmt"
-	"math"
 	"os"
-	"strings"
 
 	"github.com/0xMoonrise/gato/internal/config"
-	"github.com/0xMoonrise/gato/internal/listener"
-	"github.com/0xMoonrise/gato/internal/transfer"
+	"github.com/0xMoonrise/gato/internal/network"
+	"github.com/0xMoonrise/gato/internal/session"
 	"github.com/spf13/cobra"
 )
 
-var (
-	cfg        *config.Config
+type application struct {
 	configPath string
 	host       string
 	port       string
 	iface      string
 	selected   int
-)
+	cfg        *config.Config
+}
 
-var rootCmd = &cobra.Command{
-	Use:   "gato [host] [port]",
-	Short: "Reverse shell handler with file transfer",
-	Long: `Gato is a reverse shell handler that provides:
+func Execute() error {
+	app := &application{}
+	return app.rootCommand().Execute()
+}
+
+func (a *application) rootCommand() *cobra.Command {
+	command := &cobra.Command{
+		Use:     "gato [host] [port]",
+		Short:   "Reverse shell handler with file transfer",
+		Long: `Gato is a reverse shell handler that provides:
   - Interactive PTY shell
   - File upload/download (get/put)
   - Multiple reverse shell helpers
   - Configurable via TOML`,
-	Version: config.VERSION,
-	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-		var err error
-		cfg, err = config.Load(configPath)
+		Version: config.Version,
+		Args:    cobra.MaximumNArgs(2),
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := config.Load(a.configPath)
+			if err != nil {
+				return err
+			}
+			a.cfg = cfg
+			return nil
+		},
+		RunE: a.run,
+	}
+
+	flags := command.PersistentFlags()
+	flags.StringVarP(&a.configPath, "config", "c", "", "Path to config file")
+	flags.StringVarP(&a.host, "host", "H", "", "Host to listen on")
+	flags.StringVarP(&a.port, "port", "p", "", "Port to listen on")
+	flags.StringVarP(&a.iface, "iface", "i", "", "Interface for file transfers")
+	flags.IntVarP(&a.selected, "select", "s", 0, "Select reverse shell helper by index")
+
+	command.AddCommand(a.reverseCommand())
+
+	return command
+}
+
+func (a *application) run(cmd *cobra.Command, args []string) error {
+	switch len(args) {
+	case 2:
+		a.cfg.Listener.Host = args[0]
+		a.cfg.Listener.Port = args[1]
+	case 1:
+		a.cfg.Listener.Port = args[0]
+	}
+
+	a.applyFlagOverrides(cmd)
+
+	ip, err := network.InterfaceIPv4(a.cfg.Interface.Name)
+	if err != nil {
+		return fmt.Errorf("resolving interface %q: %w", a.cfg.Interface.Name, err)
+	}
+	a.cfg.Interface.IP = ip
+
+	a.cfg.Log.Infof("Interface: %s (%s)", a.cfg.Interface.Name, ip)
+	printSelectedPayload(a.cfg, cmd.CommandPath())
+
+	if err := session.Serve(a.cfg); err != nil {
 		return err
-	},
-	Run: func(cmd *cobra.Command, args []string) {
-		if len(args) >= 2 {
-			cfg.Listener.Host = args[0]
-			cfg.Listener.Port = args[1]
-		} else if len(args) == 1 {
-			cfg.Listener.Port = args[0]
-		}
+	}
 
-		if cmd.Flags().Changed("host") {
-			cfg.Listener.Host = host
-		}
-		if cmd.Flags().Changed("port") {
-			cfg.Listener.Port = port
-		}
-		if cmd.Flags().Changed("iface") {
-			cfg.Interface.Name = iface
-		}
-		if cmd.Flags().Changed("select") {
-			cfg.Rever.Selected = selected
-		}
-
-		if err := transfer.ConfigIP(cfg); err != nil {
-			cfg.Log.Error(err.Error())
-			return
-		}
-
-		ip := transfer.IP()
-		cfg.Log.Infof("Interface: %s (%s)", cfg.Interface.Name, ip)
-		showReverseHelper(ip, cmd.Name())
-
-		if err := listener.Listen(cfg); err != nil {
-			cfg.Log.Error(err.Error())
-			return
-		}
-	},
+	return nil
 }
 
-var reversCmd = &cobra.Command{
-	Use:   "revers",
-	Short: "List available reverse shell commands",
-	Run: func(cmd *cobra.Command, args []string) {
-		listReverseShells(cmd.CommandPath())
-		os.Exit(0)
-	},
-}
-
-func init() {
-	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", "", "Path to config file")
-	rootCmd.PersistentFlags().StringVarP(&host, "host", "H", "", "Host to listen on")
-	rootCmd.PersistentFlags().StringVarP(&port, "port", "p", "", "Port to listen on")
-	rootCmd.PersistentFlags().StringVarP(&iface, "iface", "i", "", "Interface for file transfers")
-	rootCmd.PersistentFlags().IntVarP(&selected, "select", "s", -1, "Select reverse shell helper by index")
-
-	rootCmd.AddCommand(reversCmd)
-}
-
-func showReverseHelper(ip string, nameCmd string) {
-	if len(cfg.Rever.Revers) == 0 {
-		cfg.Log.Warningf("No reverse shells configured in %s", config.ConfigFilename)
-		return
-	}
-
-	if selected != -1 {
-		cfg.Rever.Selected = selected
-	}
-
-	if cfg.Rever.Selected < 0 || cfg.Rever.Selected >= len(cfg.Rever.Revers) {
-		cfg.Log.Warningf("Invalid reverse shell index: %d (valid: 0-%d)",
-			cfg.Rever.Selected, len(cfg.Rever.Revers)-1)
-		cfg.Log.Infof("Use '%s revers' to see available shells", nameCmd)
-		return
-	}
-
-	shell := cfg.Rever.Revers[cfg.Rever.Selected]
-	if shell == "" {
-		cfg.Log.Warningf("Reverse shell [%d] is empty", cfg.Rever.Selected)
-		return
-	}
-
-	if strings.Contains(shell, "%s") {
-		fmt.Printf("%s\n", fmt.Sprintf(shell, ip, cfg.Listener.Port))
-	} else {
-		cfg.Log.Warningf("Cannot show the reverse shell check the %s", config.ConfigFilename)
+func (a *application) reverseCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:     "revers",
+		Aliases: []string{"payloads", "shells"},
+		Short:   "List available reverse shell helpers",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a.applyFlagOverrides(cmd)
+			listPayloads(os.Stdout, a.cfg.Payloads, cmd.Root().CommandPath())
+			return nil
+		},
 	}
 }
 
-func listReverseShells(nameCmd string) {
-	countRevers := len(cfg.Rever.Revers)
-	if countRevers == 0 {
-		cfg.Log.Warning("No reverse shells configured.")
-		return
+func (a *application) applyFlagOverrides(cmd *cobra.Command) {
+	flags := cmd.Flags()
+
+	if flags.Changed("host") {
+		a.cfg.Listener.Host = a.host
 	}
-
-	fmt.Println("\nAvailable reverse shells from: " + config.ConfigFilename)
-	digits := math.Floor(math.Log10(math.Abs(float64(countRevers)))) + 1
-	for i, rever := range cfg.Rever.Revers {
-		marker := " "
-		if i == cfg.Rever.Selected {
-			marker = "*"
-		}
-
-		display := rever
-		const maxLen = 60
-		if len(display) > maxLen {
-			display = display[:maxLen] + "..."
-		}
-
-		if rever == "" {
-			display = "(empty)"
-		}
-
-		fmt.Printf("[%s] %*d: %s\n", marker, int(digits), i, display)
+	if flags.Changed("port") {
+		a.cfg.Listener.Port = a.port
 	}
-
-	fmt.Println("* = currently selected")
-	fmt.Printf("\nUsage: %s -s, --select int\n\n", nameCmd)
-}
-
-func Execute() error {
-	return rootCmd.Execute()
+	if flags.Changed("iface") {
+		a.cfg.Interface.Name = a.iface
+	}
+	if flags.Changed("select") {
+		a.cfg.Payloads.Selected = a.selected
+	}
 }

@@ -9,7 +9,7 @@ name = "eth0"
 recipe = [
     "export SHELL=/bin/bash",
     "export TERM=xterm",
-    # "python -c 'import pty; pty.spawn(\"/bin/bash\")'"
+    "python -c 'import pty; pty.spawn(\"/bin/bash\")'",
     "script -qc /bin/bash /dev/null"
 ]
 
@@ -37,3 +37,4 @@ revers = [
 [transfer]
 timeout = 30
 port_start = "0"
+method = "devtcp"
