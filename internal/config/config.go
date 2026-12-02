@@ -20,7 +20,7 @@ type Config struct {
 	Interface InterfaceConfig `toml:"interface"`
 	Shell     ShellConfig     `toml:"shell"`
 	Transfer  TransferConfig  `toml:"transfer"`
-	Payloads  PayloadConfig   `toml:"revers"`
+	Payloads  PayloadConfig   `toml:"payloads"`
 	Log       *logging.Logger `toml:"-"`
 }
 
@@ -46,7 +46,7 @@ type TransferConfig struct {
 
 type PayloadConfig struct {
 	Selected  int      `toml:"selected"`
-	Templates []string `toml:"revers"`
+	Templates []string `toml:"templates"`
 }
 
 func DefaultConfig() *Config {

