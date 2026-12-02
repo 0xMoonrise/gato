@@ -211,31 +211,6 @@ A completely agentless, shell-independent transfer would require either:
 
 For most environments, the secondary TCP approach is the most reliable default.
 
-## Troubleshooting
-
-### The remote shell prompt appears after `gato>`
-
-File transfer commands are executed by the remote shell, which echoes the command and prints its own prompt after finishing. That output may arrive after Gato has already redrawn `gato>`. Gato buffers remote output while command mode is active and flushes it on the next redraw, so the result can look like:
-
-```text
-gato> root@host:/#
-gato>
-```
-
-This is cosmetic and does not indicate a failed transfer.
-
-### `Transfer failed` with `/dev/tcp`
-
-The remote shell does not support `/dev/tcp`. Try `method = "netcat"` if `nc` is available, or use a shell such as `bash`.
-
-### `interface "..." not found`
-
-Set `interface.name` in `config.toml` or pass `-i <name>` with the interface that has the IP reachable by the remote host.
-
-### `stdin is not a terminal`
-
-Start Gato from a real interactive terminal. Pipes and non-interactive execution are not supported for sessions.
-
 ## Project Layout
 
 ```text
